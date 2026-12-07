@@ -36,7 +36,9 @@ async function bundle() {
     minify: mode === 'build',
     define: {
       'process.env.NODE_ENV': JSON.stringify(mode === 'build' ? 'production' : 'development'),
-      'process.env.RR_STOCK_URL': JSON.stringify(stockProxy),
+      'process.env.RR_STOCK_URL': JSON.stringify(
+        process.env.RR_BROWSER_STOCK_URL || stockProxy
+      ),
     },
   });
   const html = await readFile(entry, 'utf8');
