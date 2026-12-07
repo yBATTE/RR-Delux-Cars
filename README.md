@@ -1,40 +1,52 @@
-# RR Delux Cars
+# RR LuxCars
 
-Sitio en React y React Router, compilado con esbuild para WebAssembly.
+Web React con inventario público de LB Business y servidor Node propio. Las páginas, estilos y reglas de SEO se mantienen en src, seo y scripts. El navegador carga el catálogo desde /api/stock. El servidor consulta a LB Business, por lo que el origen nuevo no depende de la configuración CORS del backend.
 
 ## Desarrollo local
 
-Con Node.js 22 o posterior, ejecutá en la carpeta del proyecto:
+Con Node.js 22 o posterior:
 
 ```powershell
-npm.cmd install
+npm.cmd ci
 npm.cmd run dev
 ```
 
-El servidor imprime la URL local y elige el siguiente puerto si el 8081 está ocupado. El build se genera con `npm.cmd run build`. Si ya estabas usando el ZIP anterior, extraé esta versión en una carpeta nueva para instalar únicamente las dependencias actuales.
+El servidor informa la URL en la terminal. Usa 8080 por defecto. En desarrollo, .env.local permite usar un RR_STOCK_URL alternativo.
 
-## Catálogo público
+## GitHub
 
-El sitio consulta directamente https://api.lbcodeworks.com.ar/api/public/rr-delux-cars/products. No requiere un archivo .env, claves ni un slug configurable. El logo se toma de los datos de la empresa. Los vehículos publicados como demo se muestran identificados y se excluyen del sitemap. WhatsApp y correo aparecen si LB Business devuelve esos datos públicos.
+Subí los archivos fuente, package-lock.json y .env.example. .gitignore excluye las dependencias, dist, logs y archivos .env reales. Si incorporás esta entrega a un repositorio existente, conservá su carpeta .git y quitá las configuraciones y adaptadores de despliegue anteriores y el antiguo src/site.css. Revisá git status y git diff --cached --stat antes del commit. Este proyecto usa scripts/site.mjs.
 
-## Vercel y SEO
+## VPS Linux con Nginx
 
-Importá esta carpeta en Vercel y usá la configuración de `vercel.json`. Incluye el comando de build, el directorio `dist`, las rutas directas, `/sitemap.xml`, `/robots.txt` y los metadatos Open Graph de cada ficha. El sitemap usa el dominio del despliegue de producción e incluye las rutas públicas y las unidades publicadas. Las fichas de muestra devuelven `noindex`. Si falla la API, el sitemap devuelve 503 para señalar un error temporal.
+Cloná el repo en un directorio propio para RR LuxCars. Ejecutá desde la raíz:
 
-Subí a GitHub el contenido de esta carpeta, incluida `api/`. En Vercel, importá el repositorio con **Framework Preset: Other** y elegí como raíz la carpeta donde está `package.json`. Usá `npm run build` y `dist` si el panel pide esos valores. La instalación requiere las dependencias de desarrollo para compilar.
-
-`api/seo.js` sirve el sitemap, robots.txt y las fichas con sus metadatos. El catálogo usa el endpoint público de LB Business desde el navegador.
-
-## CORS de LB Business
-
-Una vez que Vercel asigne el dominio de producción, agregá ese origen HTTPS a la lista permitida del backend de LB Business. Si el sitio tiene un dominio propio o un entorno de prueba que usará el catálogo, agregá también sus orígenes exactos. Incluí protocolo y puerto si corresponde, sin ruta ni barra final. Conservá los dominios ya autorizados.
-
-Para verificar el origen después del despliegue, reemplazá el valor de ejemplo y ejecutá en PowerShell:
-
-```powershell
-$rrOrigin = 'https://rr-delux-cars.vercel.app'
-curl.exe -sS -D - -o NUL -H "Origin: $rrOrigin" "https://api.lbcodeworks.com.ar/api/public/rr-delux-cars/products"
+```bash
+npm ci --include=dev
+npm run build
+npm start
 ```
 
-Comprobá que el endpoint responda correctamente y que `Access-Control-Allow-Origin` incluya el origen solicitado. Después abrí `/vehiculos`, recargá una ficha individual y revisá `/sitemap.xml` y `/robots.txt` en el dominio publicado.
+Usá Node.js 22 o posterior. Para dejarlo administrado con PM2, ejecutá en lugar de npm start:
 
+```bash
+pm2 start npm --name rr-luxcars -- start
+pm2 save
+```
+
+Creá un .env local en la VPS, por ejemplo con PORT=4328 si está libre. El servidor escucha en 127.0.0.1 y en producción falla si el puerto está ocupado. Usá el mismo puerto en el proxy. Mientras Donweb termina el registro, podés compilar y comprobar el proceso desde la VPS con curl http://127.0.0.1:4328/ y curl http://127.0.0.1:4328/api/stock.
+
+Una vez activo el dominio, apuntá el DNS a la VPS. En el sitio de Nginx para rrluxcars.com.ar, configurá el proxy dentro del bloque server que va a atender el dominio, ajustando el puerto:
+
+```nginx
+location / {
+    proxy_pass http://127.0.0.1:4328;
+    proxy_set_header Host $host;
+}
+```
+
+Delegá HTTPS al proxy y revisá la configuración con nginx -t antes de recargar Nginx. El proxy debe enviar todas las rutas al servidor Node porque las fichas y el sitemap se generan dinámicamente.
+
+## Activar indexación
+
+Cuando el dominio funcione por HTTPS, agregá SITE_URL=https://rrluxcars.com.ar al .env y reiniciá el proceso. Mientras SITE_URL esté sin definir, las páginas se sirven con noindex y robots.txt omite el anuncio del sitemap. Luego comprobá /robots.txt, /sitemap.xml, el catálogo y una ficha real en el dominio público. Enviá el sitemap desde Search Console cuando verifiques la propiedad del dominio.

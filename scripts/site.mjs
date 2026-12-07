@@ -1,18 +1,22 @@
 import { createServer } from 'node:http';
-import { mkdir, readFile, writeFile } from 'node:fs/promises';
+import { copyFile, mkdir, readFile, writeFile } from 'node:fs/promises';
 import { existsSync } from 'node:fs';
 
 const mode = process.argv[2];
-if (mode === 'dev') {
-  const envFile = new URL('../.env.local', import.meta.url);
-  if (existsSync(envFile)) process.loadEnvFile(envFile);
+if (['dev', 'build', 'preview', 'start'].includes(mode)) {
+  const envFiles = mode === 'dev' ? ['.env.local', '.env'] : ['.env'];
+  for (const name of envFiles) {
+    const envFile = new URL('../' + name, import.meta.url);
+    if (existsSync(envFile)) process.loadEnvFile(envFile);
+  }
 }
-const { endpoint, getStock, sitemap } = await import('../inventory.js');
-const stockProxy = '/api/local/stock-rr';
-const useProxy = mode === 'dev' && Boolean(process.env.RR_STOCK_URL);
+const { endpoint } = await import('../inventory.js');
+const { indexingEnabled, productionOrigin, renderPage, seoResponse } = await import('../seo/render.js');
+const stockProxy = '/api/stock';
 const dist = new URL('../dist/', import.meta.url);
 const entry = new URL('../index.html', import.meta.url);
 const assets = new Map([
+  ['/assets/rr-luxcars-logo.png', ['assets/rr-luxcars-logo.png', 'image/png']],
   ['/assets/site.js', ['assets/site.js', 'text/javascript; charset=utf-8']],
   ['/assets/site.css', ['assets/site.css', 'text/css; charset=utf-8']],
 ]);
@@ -20,6 +24,8 @@ const assets = new Map([
 async function bundle() {
   const { build } = await import('esbuild-wasm');
   await mkdir(new URL('assets/', dist), { recursive: true });
+  const logo = new URL('../public/assets/rr-luxcars-logo.png', import.meta.url);
+  if (existsSync(logo)) await copyFile(logo, new URL('assets/rr-luxcars-logo.png', dist));
   await build({
     entryPoints: ['src/main.jsx'],
     outfile: 'dist/assets/site.js',
@@ -30,60 +36,70 @@ async function bundle() {
     minify: mode === 'build',
     define: {
       'process.env.NODE_ENV': JSON.stringify(mode === 'build' ? 'production' : 'development'),
-      'process.env.RR_STOCK_URL': JSON.stringify(useProxy ? stockProxy : process.env.RR_STOCK_URL || ''),
+      'process.env.RR_STOCK_URL': JSON.stringify(stockProxy),
     },
   });
   const html = await readFile(entry, 'utf8');
-  await writeFile(new URL('index.html', dist), html.replace(
+  const template = html.replace(
     '<script type="module" src="/src/main.jsx"></script>',
     '<link rel="stylesheet" href="/assets/site.css"><script type="module" src="/assets/site.js"></script>',
-  ));
+  );
+  await writeFile(new URL('site-template.html', dist), template);
+  await writeFile(new URL('index.html', dist), renderPage(template, {
+    path: '/', origin: productionOrigin(), index: mode === 'build' && indexingEnabled(),
+  }));
 }
 
 export async function serve(req, res) {
-  const path = new URL(req.url, 'http://localhost').pathname;
+  const path = new URL(req.url, 'http://localhost').pathname.replace(/\/$/, '') || '/';
   const origin = 'http://' + req.headers.host;
-  if (useProxy && path === stockProxy) {
+  if (path === stockProxy) {
     try {
       const response = await fetch(endpoint, { signal: AbortSignal.timeout(10000) });
       res.writeHead(response.status, { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' });
-      return res.end(await response.text());
+      return res.end(req.method === 'HEAD' ? undefined : await response.text());
     } catch {
       if (!res.headersSent) res.writeHead(502, { 'Content-Type': 'application/json' });
       return res.end(JSON.stringify({ message: 'No se pudo consultar la API local de RR.' }));
     }
   }
-  if (path === '/robots.txt') {
-    res.setHeader('Content-Type', 'text/plain; charset=utf-8');
-    return res.end('User-agent: *\nDisallow: /\nSitemap: ' + origin + '/sitemap.xml\n');
-  }
-  if (path === '/sitemap.xml') {
+  const asset = assets.get(path);
+  if (path.startsWith('/assets/')) {
+    if (!asset) return res.writeHead(404).end();
+    const [file, mime] = asset;
     try {
-      const stock = await getStock();
-      const body = sitemap(origin, stock.vehicles);
-      res.setHeader('Content-Type', 'application/xml; charset=utf-8');
-      return res.end(body);
+      const body = await readFile(new URL(file, dist));
+      return res.writeHead(200, { 'Content-Type': mime, 'Cache-Control': 'no-store' })
+        .end(req.method === 'HEAD' ? undefined : body);
     } catch {
-      return res.writeHead(503).end('Catálogo temporalmente inaccesible');
+      return res.writeHead(404).end();
     }
   }
-  const asset = assets.get(path);
-  if (!asset && path.startsWith('/assets/')) return res.writeHead(404).end();
-  const [file, mime] = asset ?? ['index.html', 'text/html; charset=utf-8'];
-  try {
-    const body = await readFile(new URL(file, dist));
-    return res.writeHead(200, { 'Content-Type': mime, 'Cache-Control': 'no-store' })
-      .end(req.method === 'HEAD' ? undefined : body);
-  } catch {
-    return res.writeHead(404).end();
-  }
+
+  const slug = path.match(/^\/vehiculos\/([a-z0-9-]+)$/i)?.[1];
+  const kind = path === '/robots.txt' ? 'robots' : path === '/sitemap.xml' ? 'sitemap' : slug ? 'ficha' : 'page';
+  const template = kind === 'robots' || kind === 'sitemap'
+    ? ''
+    : await readFile(new URL('site-template.html', dist), 'utf8');
+  const result = await seoResponse({
+    kind, path, slug, template, origin: productionOrigin(), requestOrigin: origin,
+    index: mode === 'start' && indexingEnabled(),
+  });
+  return res.writeHead(result.status, result.headers).end(req.method === 'HEAD' ? undefined : result.body);
 }
 
 async function listen() {
-  const server = createServer(serve);
-  const firstPort = Number(process.env.PORT || 8081);
+  const server = createServer((req, res) => {
+    serve(req, res).catch(error => {
+      console.error(error);
+      if (!res.headersSent) res.writeHead(500);
+      res.end();
+    });
+  });
+  const firstPort = Number(process.env.PORT || 8080);
   if (!Number.isInteger(firstPort) || firstPort < 1 || firstPort > 65535) throw new Error('PORT inválido');
-  for (let port = firstPort; port <= Math.min(firstPort + 10, 65535); port++) {
+  const lastPort = mode === 'start' ? firstPort : Math.min(firstPort + 10, 65535);
+  for (let port = firstPort; port <= lastPort; port++) {
     try {
       await new Promise((resolve, reject) => {
         const onError = error => { server.off('listening', onReady); reject(error); };
@@ -92,7 +108,7 @@ async function listen() {
         server.once('listening', onReady);
         server.listen(port, '127.0.0.1');
       });
-      console.log('RR Delux Cars · http://127.0.0.1:' + port);
+      console.log('RR LuxCars · http://127.0.0.1:' + port);
       return;
     } catch (error) {
       if (error.code !== 'EADDRINUSE' && error.code !== 'EACCES') throw error;
@@ -102,4 +118,8 @@ async function listen() {
 }
 
 if (mode === 'dev' || mode === 'build') await bundle();
-if (mode === 'dev' || mode === 'preview') await listen();
+if (mode === 'start') {
+  productionOrigin();
+  await readFile(new URL('site-template.html', dist), 'utf8');
+}
+if (['dev', 'preview', 'start'].includes(mode)) await listen();

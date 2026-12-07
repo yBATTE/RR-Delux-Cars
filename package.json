@@ -5,7 +5,8 @@
   "scripts": {
     "dev": "node scripts/site.mjs dev",
     "build": "node scripts/site.mjs build",
-    "preview": "node scripts/site.mjs preview"
+    "preview": "node scripts/site.mjs preview",
+    "start": "node scripts/site.mjs start"
   },
   "dependencies": {
     "react": "^19.1.0",
