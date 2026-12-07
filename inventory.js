@@ -1,4 +1,4 @@
-export const endpoint = 'https://api.lbcodeworks.com.ar/api/public/rr-delux-cars/products';
+export const endpoint = process.env.RR_STOCK_URL || 'https://api.lbcodeworks.com.ar/api/public/rr-delux-cars/products';
 export const officialLogo = 'https://res.cloudinary.com/du8auncx0/image/upload/v1796310106/empresas/rr-delux-cars/pocxgxci7zdhxnyxudy4.jpg';
 export const pages = ['/', '/vehiculos', '/vende-tu-auto', '/financiacion', '/servicios', '/contacto'];
 export const normalizeText = value => String(value ?? '').normalize('NFD').replace(/\p{Diacritic}/gu, '').toLowerCase();
@@ -14,12 +14,18 @@ export function normalizeStock(payload) {
       const details = p.vehicleDetails || {};
       const description = String(p.description || '');
       const photos = [p.coverImage, ...(Array.isArray(p.images) ? [...p.images].sort((a,b) => (a?.order ?? 0) - (b?.order ?? 0)) : [])];
+      const frames = Object.fromEntries(photos
+        .filter(photo => url(photo?.url) && photo.catalogFrame)
+        .map(photo => [url(photo.url), photo.catalogFrame]));
       const condition = normalizeText(details.condition);
       return {
         slug: p.slug, name: p.name, brand: details.brand, model: details.model, version: details.version,
         year: value(details.year), km: value(details.kms), price: value(p.salePrice), currency: p.currency,
         fuel: details.fuelType, transmission: details.transmission, color: details.color, description,
         condition: /^(nuevo|new|0\s?km)$/.test(condition) ? '0 km' : /^(usado|used)$/.test(condition) ? 'Usado' : '',
+        catalogPhotoProfile: business?.catalogPhotoProfile,
+        photoFrames: frames,
+        catalogFrame: photos.find(photo => url(photo?.url))?.catalogFrame,
         photos: [...new Set(photos.map(photo => url(photo?.url)).filter(Boolean))],
         date: Date.parse(p.createdAt) || 0, updatedAt: p.updatedAt,
         demo: /(?:^|-)demo$/i.test(p.slug) || /^\s*demo\b/i.test(description),

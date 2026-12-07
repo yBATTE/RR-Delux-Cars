@@ -1,8 +1,15 @@
 import { createServer } from 'node:http';
 import { mkdir, readFile, writeFile } from 'node:fs/promises';
-import { getStock, sitemap } from '../inventory.js';
+import { existsSync } from 'node:fs';
 
 const mode = process.argv[2];
+if (mode === 'dev') {
+  const envFile = new URL('../.env.local', import.meta.url);
+  if (existsSync(envFile)) process.loadEnvFile(envFile);
+}
+const { endpoint, getStock, sitemap } = await import('../inventory.js');
+const stockProxy = '/api/local/stock-rr';
+const useProxy = mode === 'dev' && Boolean(process.env.RR_STOCK_URL);
 const dist = new URL('../dist/', import.meta.url);
 const entry = new URL('../index.html', import.meta.url);
 const assets = new Map([
@@ -21,7 +28,10 @@ async function bundle() {
     platform: 'browser',
     target: ['es2022'],
     minify: mode === 'build',
-    define: { 'process.env.NODE_ENV': JSON.stringify(mode === 'build' ? 'production' : 'development') },
+    define: {
+      'process.env.NODE_ENV': JSON.stringify(mode === 'build' ? 'production' : 'development'),
+      'process.env.RR_STOCK_URL': JSON.stringify(useProxy ? stockProxy : process.env.RR_STOCK_URL || ''),
+    },
   });
   const html = await readFile(entry, 'utf8');
   await writeFile(new URL('index.html', dist), html.replace(
@@ -33,6 +43,16 @@ async function bundle() {
 export async function serve(req, res) {
   const path = new URL(req.url, 'http://localhost').pathname;
   const origin = 'http://' + req.headers.host;
+  if (useProxy && path === stockProxy) {
+    try {
+      const response = await fetch(endpoint, { signal: AbortSignal.timeout(10000) });
+      res.writeHead(response.status, { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' });
+      return res.end(await response.text());
+    } catch {
+      if (!res.headersSent) res.writeHead(502, { 'Content-Type': 'application/json' });
+      return res.end(JSON.stringify({ message: 'No se pudo consultar la API local de RR.' }));
+    }
+  }
   if (path === '/robots.txt') {
     res.setHeader('Content-Type', 'text/plain; charset=utf-8');
     return res.end('User-agent: *\nDisallow: /\nSitemap: ' + origin + '/sitemap.xml\n');

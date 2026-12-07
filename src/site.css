@@ -27,3 +27,5 @@ header{background:#000}
   .hero-inner{grid-template-columns:minmax(0,1fr);gap:22px}
   .hero-photo{aspect-ratio:1.8}
 }
+
+.card-photo{position:relative}.card-photo img{position:absolute;inset:0}

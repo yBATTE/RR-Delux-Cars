@@ -80,10 +80,15 @@ function Layout() {
   </>;
 }
 
+function catalogPhotoStyle(frame) {
+  if (!frame) return undefined;
+  const position = `${frame.x}% ${frame.y}%`;
+  return { objectFit: frame.fit, objectPosition: position, transformOrigin: position, transform: `scale(${frame.zoom})` };
+}
 function Cards({cars, back}) {
   return <div className="grid">{cars.map(car=><article className="card" key={car.slug}>
     <Link to={carPath(car)} state={back ? {back} : null}>
-      <div className="card-photo">{car.photos[0] ? <img src={car.photos[0]} alt={car.name} loading="lazy"/> : <span>Foto pendiente</span>}</div>
+      <div className="card-photo" style={car.catalogPhotoProfile && { aspectRatio: car.catalogPhotoProfile.aspectRatio, backgroundColor: car.catalogPhotoProfile.backgroundColor }}>{car.photos[0] ? <img style={catalogPhotoStyle(car.catalogFrame)} src={car.photos[0]} alt={car.name} loading="lazy"/> : <span>Foto pendiente</span>}</div>
       <div className="card-copy">
         {car.demo && <p className="demo-label">Unidad de muestra</p>}
         <h3>{[car.brand,car.model].filter(Boolean).join(' ') || car.name}</h3>
@@ -190,9 +195,11 @@ function Gallery({car}) {
     if (Math.abs(move)>40) step(move<0?1:-1);
   };
   if (!photos.length) return <div className="gallery">Foto pendiente</div>;
+  const frame = car.photoFrames?.[photos[index]];
+  const profile = car.catalogPhotoProfile;
   return <div>
-    <div className="gallery" onKeyDown={keyboard} onTouchStart={e=>{start.current=e.touches[0].clientX;}} onTouchEnd={swipe}>
-      <button className="gallery-image" onClick={()=>dialog?.showModal()} aria-label="Ampliar foto"><img src={photos[index]} alt={car.name}/></button>
+    <div className="gallery" style={profile && { aspectRatio: profile.aspectRatio, backgroundColor: profile.backgroundColor }} onKeyDown={keyboard} onTouchStart={e=>{start.current=e.touches[0].clientX;}} onTouchEnd={swipe}>
+      <button className="gallery-image" onClick={()=>dialog?.showModal()} aria-label="Ampliar foto"><img style={catalogPhotoStyle(frame)} src={photos[index]} alt={car.name}/></button>
       {arrows}<span id="counter">{index+1} / {photos.length}</span>
     </div>
     {photos.length>1 && <div className="thumbs">{photos.map((photo,i)=><button key={photo} aria-label={'Foto '+(i+1)} aria-pressed={i===index} onClick={()=>setIndex(i)}><img src={photo} alt="" loading="lazy"/></button>)}</div>}
