@@ -1,4 +1,5 @@
 import { createServer } from 'node:http';
+import { createHash } from 'node:crypto';
 import { copyFile, mkdir, readFile, writeFile } from 'node:fs/promises';
 import { existsSync } from 'node:fs';
 
@@ -44,10 +45,18 @@ async function bundle() {
     },
   });
   const html = await readFile(entry, 'utf8');
-  const template = html.replace(
-    '<script type="module" src="/src/main.jsx"></script>',
-    '<link rel="stylesheet" href="/assets/site.css"><script type="module" src="/assets/site.js"></script>',
-  );
+  const assetUrl = async name => {
+    const content = await readFile(new URL('assets/' + name, dist));
+    const hash = createHash('sha256').update(content).digest('hex').slice(0, 16);
+    return '/assets/' + name + '?v=' + hash;
+  };
+  const [css, js] = await Promise.all([assetUrl('site.css'), assetUrl('site.js')]);
+  const template = html
+    .replace('</head>', '<link rel="stylesheet" href="' + css + '">\n</head>')
+    .replace(
+      '<script type="module" src="/src/main.jsx"></script>',
+      '<script type="module" src="' + js + '"></script>',
+    );
   await writeFile(new URL('site-template.html', dist), template);
   await writeFile(new URL('index.html', dist), renderPage(template, {
     path: '/', origin: productionOrigin(), index: mode === 'build' && indexingEnabled(),

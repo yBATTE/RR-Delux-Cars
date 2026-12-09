@@ -306,6 +306,10 @@ dd {
     margin: 0 10px 0 0;
   }
   .grid,
+  .catalog .grid {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 16px;
+  }
   .service-grid {
     grid-template-columns: repeat(2, minmax(0, 1fr));
     gap: 10px;
@@ -315,9 +319,6 @@ dd {
   }
 }
 @media (max-width: 420px) {
-  .catalog .grid {
-    grid-template-columns: minmax(0, 1fr);
-  }
   .tabs {
     gap: 4px;
   }

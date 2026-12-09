@@ -6,6 +6,11 @@
   <meta name="theme-color" content="#080808">
   <link rel="icon" type="image/png" href="/assets/rr-luxcars-logo.png">
   <style>
+    #root:empty {
+      position: fixed;
+      inset: 0;
+      background: #080808;
+    }
     .initial-page {
       box-sizing: border-box;
       min-height: 100vh;
@@ -32,7 +37,8 @@
   <!--/seo:head-->
 </head>
 <body>
-  <div id="root">
+  <div id="root"></div>
+  <noscript>
     <!--seo:body-->
     <main class="initial-page">
       <img src="/assets/rr-luxcars-logo.png" alt="RR LuxCars" width="96" height="96">
@@ -49,7 +55,7 @@
       </nav>
     </main>
     <!--/seo:body-->
-  </div>
+  </noscript>
   <script type="module" src="/src/main.jsx"></script>
 </body>
 </html>

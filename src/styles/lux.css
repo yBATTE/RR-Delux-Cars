@@ -125,11 +125,6 @@
 .lux-home .card strong, .lux-catalog .card strong { color: var(--lux-gold); }
 .lux-home .card:hover, .lux-catalog .card:hover { border-color: var(--lux-gold); }
 @media (max-width: 760px) {
-  .lux-home .home-stock .grid,
-  .lux-catalog .catalog .grid {
-    grid-template-columns: minmax(0, 1fr);
-    gap: 16px;
-  }
   .lux-hero-inner { min-height: max(550px, 76svh); align-items: flex-end; padding-block: 54px 85px; }
   .lux-hero-image { object-position: 62% 44%; }
   .lux-hero::after { background: linear-gradient(0deg,#080808 0%,#080808c9 36%,#08080822 74%); }
