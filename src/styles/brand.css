@@ -233,9 +233,27 @@
   padding-block: 16px;
   font-size: .88rem;
 }
-.footer-bottom a span {
+.footer-bottom a:not(.footer-credit) span {
   margin-left: 5px;
   color: #e3bb72;
+}
+.footer-bottom .footer-credit {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  text-decoration: none;
+}
+.footer-credit img {
+  flex: none;
+  border-radius: 6px;
+}
+.footer-credit strong {
+  color: var(--lux-text);
+  font-weight: 600;
+}
+.footer-credit:hover strong,
+.footer-credit:focus-visible strong {
+  color: var(--lux-gold);
 }
 @media (max-width: 860px) {
   .footer-columns {

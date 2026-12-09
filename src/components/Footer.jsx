@@ -39,6 +39,10 @@ function Footer() {
         </div>
         <div className="footer-bottom">
           <small>© {new Date().getFullYear()} RR LuxCars</small>
+          <a className="footer-credit" href="https://lbcodeworks.com.ar/">
+            <img src="/assets/lb-codeworks.png" alt="" width="58" height="58" loading="lazy" />
+            <span>Desarrollado por <strong>LB CodeWorks</strong></span>
+          </a>
           <a href="#inicio-pagina">Volver arriba <span aria-hidden="true">↑</span></a>
         </div>
       </div>

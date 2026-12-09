@@ -5,6 +5,22 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="theme-color" content="#080808">
   <link rel="icon" type="image/png" href="/assets/rr-luxcars-logo.png">
+  <style>
+    .initial-page {
+      box-sizing: border-box;
+      min-height: 100vh;
+      padding: clamp(32px, 8vw, 112px);
+      background: #080808;
+      color: #f6f4f0;
+      font-family: system-ui, sans-serif;
+    }
+    .initial-page img { display: block; width: 96px; height: 96px; object-fit: contain; }
+    .initial-page h1 { max-width: 18ch; font-size: clamp(2.2rem, 6vw, 5rem); line-height: 1.05; }
+    .initial-page p { max-width: 56ch; color: #b6b2aa; }
+    .initial-page nav { display: flex; flex-wrap: wrap; gap: 12px 20px; margin-block-start: 28px; }
+    .initial-page nav a { color: #d1b37c; }
+    body:has(.initial-page) { margin: 0; background: #080808; }
+  </style>
 
   <!--seo:head-->
   <title>RR LuxCars | Luxury &amp; Performance Cars</title>
@@ -18,7 +34,8 @@
 <body>
   <div id="root">
     <!--seo:body-->
-    <main class="shell section">
+    <main class="initial-page">
+      <img src="/assets/rr-luxcars-logo.png" alt="RR LuxCars" width="96" height="96">
       <h1>Encontrá tu próximo auto en RR LuxCars</h1>
       <p>Vehículos usados y 0 km, permutas y financiación.</p>
       <nav aria-label="Navegación principal">

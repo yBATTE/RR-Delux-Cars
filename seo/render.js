@@ -108,9 +108,10 @@ export function renderPage(
 
   const links = Object.entries(pageSeo)
     .map(([href, [, , label]]) => '<a href="' + href + '">' + xml(label) + '</a>')
-    .join(' · ');
+    .join('');
 
-  const body = '<main class="shell section"><h1>' + xml(heading) +
+  const body = '<main class="initial-page"><img src="' + logo +
+    '" alt="RR LuxCars" width="96" height="96"><h1>' + xml(heading) +
     '</h1><p>' + xml(summary) +
     '</p><nav aria-label="Navegación">' + links + '</nav></main>';
 

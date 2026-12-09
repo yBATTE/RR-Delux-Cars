@@ -15,8 +15,9 @@ const { indexingEnabled, productionOrigin, renderPage, seoResponse } = await imp
 const stockProxy = '/api/stock';
 const dist = new URL('../dist/', import.meta.url);
 const entry = new URL('../index.html', import.meta.url);
+const brandAssets = ['assets/rr-luxcars-logo.png', 'assets/lb-codeworks.png'];
 const assets = new Map([
-  ['/assets/rr-luxcars-logo.png', ['assets/rr-luxcars-logo.png', 'image/png']],
+  ...brandAssets.map(file => ['/' + file, [file, 'image/png']]),
   ['/assets/site.js', ['assets/site.js', 'text/javascript; charset=utf-8']],
   ['/assets/site.css', ['assets/site.css', 'text/css; charset=utf-8']],
 ]);
@@ -24,8 +25,9 @@ const assets = new Map([
 async function bundle() {
   const { build } = await import('esbuild-wasm');
   await mkdir(new URL('assets/', dist), { recursive: true });
-  const logo = new URL('../public/assets/rr-luxcars-logo.png', import.meta.url);
-  if (existsSync(logo)) await copyFile(logo, new URL('assets/rr-luxcars-logo.png', dist));
+  await Promise.all(brandAssets.map(file =>
+    copyFile(new URL('../public/' + file, import.meta.url), new URL(file, dist)),
+  ));
   await build({
     entryPoints: ['src/main.jsx'],
     outfile: 'dist/assets/site.js',
