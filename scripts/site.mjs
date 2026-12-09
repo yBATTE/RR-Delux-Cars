@@ -11,7 +11,7 @@ if (['dev', 'build', 'preview', 'start'].includes(mode)) {
     if (existsSync(envFile)) process.loadEnvFile(envFile);
   }
 }
-const { endpoint } = await import('../inventory.js');
+const { endpoint, getStock, pages } = await import('../inventory.js');
 const { indexingEnabled, productionOrigin, renderPage, seoResponse } = await import('../seo/render.js');
 const stockProxy = '/api/stock';
 const dist = new URL('../dist/', import.meta.url);
@@ -58,9 +58,38 @@ async function bundle() {
       '<script type="module" src="' + js + '"></script>',
     );
   await writeFile(new URL('site-template.html', dist), template);
+  const origin = productionOrigin();
+  const index = mode === 'build' && indexingEnabled();
   await writeFile(new URL('index.html', dist), renderPage(template, {
-    path: '/', origin: productionOrigin(), index: mode === 'build' && indexingEnabled(),
+    path: '/', origin, index,
   }));
+  if (index && process.env.RR_BROWSER_STOCK_URL) {
+    await exportStaticPages(template, origin);
+  }
+}
+
+async function exportStaticPages(template, origin) {
+  const stock = await getStock();
+  const options = { template, origin, index: true, loadStock: async () => stock };
+  for (const kind of ['robots', 'sitemap']) {
+    const result = await seoResponse({ ...options, kind });
+    const file = kind === 'robots' ? 'robots.txt' : 'sitemap.xml';
+    await writeFile(new URL(file, dist), result.body);
+  }
+  for (const path of pages.slice(1)) {
+    await writeRoute(path, renderPage(template, { path, origin, index: true }));
+  }
+  for (const { slug } of stock.vehicles) {
+    const result = await seoResponse({ ...options, kind: 'ficha', slug });
+    await writeRoute('/vehiculos/' + slug, result.body);
+  }
+  await writeFile(new URL('route-fallback.html', dist), renderPage(template, { path: '' }));
+}
+
+async function writeRoute(path, html) {
+  const directory = new URL('.' + path + '/', dist);
+  await mkdir(directory, { recursive: true });
+  await writeFile(new URL('index.html', directory), html);
 }
 
 export async function serve(req, res) {
